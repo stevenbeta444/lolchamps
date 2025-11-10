@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoL Meta Advisor - Recomendador Dinámico</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de Iconos (Lucide Icons) -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <style>
+        /* Configuración personalizada de Tailwind */
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        .bg-lol-dark {
+            background-color: #0d1117; 
+        }
+        .card-bg {
+            background-color: #161b22;
+        }
+        .input-lol {
+            border-color: #21262d !important;
+            background-color: #0d1117;
+            color: #c9d1d9;
+            transition: all 0.3s ease;
+        }
+        .input-lol:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px #58a6ff;
+        }
+        /* Estilo específico para Selects */
+        .select-lol {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23c9d1d9'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.25 4.25a.75.75 0 01-1.06 0L5.21 8.27a.75.75 0 01.02-1.06z' clip-rule='evenodd' /%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1.5em 1.5em;
+            padding-right: 2.5rem;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background-color: #58a6ff; /* Azul más brillante */
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover {
+            background-color: #4492f5;
+            box-shadow: 0 4px 15px rgba(88, 166, 255, 0.4);
+        }
+        .subtle-animation {
+            transition: transform 0.3s ease-out, box-shadow 0.3s ease-out;
+        }
+        .subtle-animation:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5);
+        }
+        /* Animación de carga */
+        .loader {
+            border: 4px solid #21262d;
+            border-top: 4px solid #58a6ff;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Estilo de Tarjeta de Campeón (Mejorado) */
+        .champion-card {
+            background-color: #21262d;
+            border: 1px solid #30363d;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+        /* Estilo de Imagen del Campeón (Placeholder más elegante) */
+        #champion-image {
+            width: 80px;
+            height: 80px;
+            background-size: cover;
+            background-position: center;
+            border-radius: 8px; /* Cuadrado con esquinas redondeadas */
+            border: 3px solid #ffcc00; /* Borde de "calidad" dorada */
+            box-shadow: 0 0 10px rgba(255, 204, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+            color: white;
+            padding: 5px;
+            line-height: 1.2;
+            overflow: hidden;
+            background-color: #4a4d52;
+        }
+        /* Estilo de Ficha de Objeto */
+        .item-chip {
+            background-color: #30363d;
+            border: 1px solid #484f58;
+            transition: background-color 0.2s;
+        }
+        .item-chip:hover {
+            background-color: #484f58;
+        }
+        
+        /* Estilos para Confeti (Más sutil) */
+        #confetti-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+            overflow: hidden;
+        }
+        .confetti {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            opacity: 0;
+            border-radius: 50%; /* Más como partículas de brillo */
+            animation: fall 3s infinite ease-out;
+        }
+        @keyframes fall {
+            0% { opacity: 1; top: -10%; transform: rotate(0deg) scale(1); }
+            100% { opacity: 0; top: 100%; transform: rotate(180deg) scale(0.5); }
+        }
+    </style>
+</head>
+<body class="bg-lol-dark text-gray-100 min-h-screen p-4 sm:p-8">
+
+    <!-- Contenedor de Confeti -->
+    <div id="confetti-container"></div>
+
+    <!-- Contenedor Principal -->
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-[#58a6ff] mb-2">LoL Meta Advisor</h1>
+            <p class="text-gray-400 text-lg">Recomendaciones Deterministas y Locales</p>
+        </header>
+
+        <!-- Formulario de Entrada -->
+        <div class="card-bg p-6 sm:p-8 rounded-xl shadow-2xl subtle-animation mb-10">
+            <h2 class="text-2xl font-semibold mb-6 border-b border-gray-700 pb-3 flex items-center">
+                <i data-lucide="swords" class="w-6 h-6 mr-2 text-red-400"></i>
+                Análisis de Partida
+            </h2>
+
+            <!-- Campos de Entrada por Rol -->
+            <div class="grid md:grid-cols-2 gap-8">
+                
+                <!-- TU EQUIPO (Combobox) -->
+                <div>
+                    <h3 class="text-xl font-semibold mb-4 text-green-400 flex items-center">
+                        <i data-lucide="user-check" class="w-5 h-5 mr-2"></i>
+                        Tu Equipo (Selecciona un Campeón)
+                    </h3>
+                    <div id="ally-comp-inputs" class="space-y-3">
+                        <!-- Top -->
+                        <div>
+                            <label for="ally-top" class="block text-sm font-medium text-gray-400">Top:</label>
+                            <select id="ally-top" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                        <!-- Jungle -->
+                        <div>
+                            <label for="ally-jungle" class="block text-sm font-medium text-gray-400">Jungle:</label>
+                            <select id="ally-jungle" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                        <!-- Mid -->
+                        <div>
+                            <label for="ally-mid" class="block text-sm font-medium text-gray-400">Mid:</label>
+                            <select id="ally-mid" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                        <!-- ADC -->
+                        <div>
+                            <label for="ally-adc" class="block text-sm font-medium text-gray-400">ADC:</label>
+                            <select id="ally-adc" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                        <!-- Support -->
+                        <div>
+                            <label for="ally-support" class="block text-sm font-medium text-gray-400">Support:</label>
+                            <select id="ally-support" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- EQUIPO ENEMIGO (Combobox) -->
+                <div>
+                    <h3 class="text-xl font-semibold mb-4 text-red-400 flex items-center">
+                        <i data-lucide="shield-x" class="w-5 h-5 mr-2"></i>
+                        Equipo Enemigo (5 Campeones)
+                    </h3>
+                    <div id="enemy-comp-inputs" class="space-y-3">
+                        <!-- Top -->
+                        <div>
+                            <label for="enemy-top" class="block text-sm font-medium text-gray-400">Top:</label>
+                            <select id="enemy-top" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                        <!-- Jungle -->
+                        <div>
+                            <label for="enemy-jungle" class="block text-sm font-medium text-gray-400">Jungle:</label>
+                            <select id="enemy-jungle" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                        <!-- Mid -->
+                        <div>
+                            <label for="enemy-mid" class="block text-sm font-medium text-gray-400">Mid:</label>
+                            <select id="enemy-mid" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                        <!-- ADC -->
+                        <div>
+                            <label for="enemy-adc" class="block text-sm font-medium text-gray-400">ADC:</label>
+                            <select id="enemy-adc" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                        <!-- Support -->
+                        <div>
+                            <label for="enemy-support" class="block text-sm font-medium text-gray-400">Support:</label>
+                            <select id="enemy-support" class="w-full p-2 rounded-lg input-lol border-2 select-lol"></select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Botón de Recomendación -->
+            <button id="recommend-btn" onclick="getRecommendation()" class="w-full mt-8 py-3 rounded-xl text-lg font-bold btn-primary hover:scale-[1.02] transform transition-transform duration-300 flex items-center justify-center">
+                <span id="button-text">Obtener Recomendación Dinámica</span>
+                <div id="loader" class="loader ml-3 hidden"></div>
+            </button>
+            <p id="auth-status" class="text-center mt-3 text-sm text-gray-500 text-green-500">Sistema Localizado y Listo.</p>
+        </div>
+
+        <!-- Sección de Resultados -->
+        <div id="results-container" class="hidden">
+            <div class="card-bg p-6 sm:p-8 rounded-xl shadow-2xl subtle-animation">
+                <h2 class="text-2xl font-semibold mb-6 border-b border-gray-700 pb-3 flex items-center">
+                    <i data-lucide="crown" class="w-6 h-6 mr-2 text-yellow-400"></i>
+                    Recomendación de Meta
+                </h2>
+                
+                <!-- Campeón Recomendado (Diseño de Tarjeta) -->
+                <div class="mb-6 p-4 rounded-xl champion-card flex items-center justify-between space-x-4">
+                    <!-- Imagen/Placeholder del Campeón -->
+                    <div id="champion-image" class="text-center"></div>
+                    
+                    <div class="flex-grow">
+                        <p class="text-sm font-medium text-gray-400">Campeón Recomendado</p>
+                        <p id="champion-name" class="text-4xl font-extrabold text-[#58a6ff]"></p>
+                    </div>
+                    <p id="champion-role" class="text-xl font-bold text-yellow-400 p-2 bg-gray-800 rounded-lg shadow-md"></p>
+                </div>
+
+                <!-- Builds y Razonamiento (Fichas de Objetos) -->
+                <div class="grid md:grid-cols-2 gap-6 mb-6">
+                    <!-- Build Principal -->
+                    <div class="p-4 border border-gray-700 rounded-lg">
+                        <p class="text-lg font-semibold mb-3 text-green-400">Build Principal (Estándar)</p>
+                        <div id="primary-build" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <!-- Build Secundaria -->
+                    <div class="p-4 border border-gray-700 rounded-lg">
+                        <p class="text-lg font-semibold mb-3 text-orange-400">Build Secundaria (Situacional)</p>
+                        <div id="secondary-build" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Razonamiento -->
+                <div class="p-4 border border-gray-700 rounded-lg bg-[#21262d]">
+                    <p class="text-lg font-semibold mb-2 text-gray-300 flex items-center">
+                        <i data-lucide="lightbulb" class="w-5 h-5 mr-2 text-yellow-400"></i>
+                        Razonamiento del Analista
+                    </p>
+                    <p id="reasoning" class="text-gray-400 whitespace-pre-wrap"></p>
+                </div>
+
+                <div id="sources-container" class="mt-6 border-t border-gray-700 pt-4 hidden">
+                    <p class="text-sm font-medium text-gray-500 mb-2">Nota: Esta es una recomendación local y no utiliza fuentes externas.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contenedor para mensajes (Errores, éxito, etc.) -->
+        <div id="message-container" class="mt-4 p-4 rounded-lg text-center hidden"></div>
+
+    </div>
+
+    <!-- Script de Inicialización y Lógica -->
+    <script type="module">
+        // Lista fija de campeones
+        const ALL_CHAMPIONS = [
+            "Aatrox", "Ahri", "Akali", "Amumu", "Annie", "Ashe", "Aurelion Sol", "Bard", "Blitzcrank",
+            "Caitlyn", "Camille", "Darius", "Diana", "Dr. Mundo", "Ekko", "Ezreal", "Fiora", "Garen",
+            "Graves", "Irelia", "Jhin", "Jinx", "Kha'Zix", "LeBlanc", "Lee Sin", "Leona", "Lux",
+            "Malphite", "Maokai", "Nautilus", "Orianna", "Rengar", "Sett", "Shaco", "Sona", "Thresh",
+            "Tristana", "Twisted Fate", "Vayne", "Veigar", "Vi", "Yasuo", "Yone", "Zac", "Zed", "Zoe"
+        ];
+        
+        const roles = ['top', 'jungle', 'mid', 'adc', 'support'];
+        
+        // Mapeo simple de nombres de campeón a URL de imagen (Usando un Placeholder Genérico)
+        function getChampionImageHtml(name) {
+            // Placeholder: Usamos la primera y última letra del nombre.
+            const text = name.length > 5 ? `${name.substring(0, 3)}. ${name.slice(-2)}` : name;
+            const bgColor = `hsl(${name.charCodeAt(0) * 10 % 360}, 50%, 40%)`; // Color dinámico basado en el nombre
+
+            return `<div style="background-color: ${bgColor};" class="w-full h-full flex items-center justify-center p-1 rounded-md text-white shadow-inner">
+                        <span class="text-xs font-bold leading-tight">${name.toUpperCase()}</span>
+                    </div>`;
+        }
+        
+        // Mapeo simple de objetos a iconos visuales de Lucide
+        const ITEM_ICONS = [
+            { keywords: ["Botas", "Mercurio", "Acero", "Movilidad"], icon: 'Footprints', color: 'text-gray-400' },
+            { keywords: ["Filo", "Lanza", "Cimitarra", "Espada", "Shojin", "Hydra", "Eclipse"], icon: 'Sword', color: 'text-red-500' },
+            { keywords: ["Luden", "Rabadon", "Velo", "Bastón", "Liandry", "Arcángel", "Zhonyas"], icon: 'Zap', color: 'text-purple-400' },
+            { keywords: ["Corazón", "Malla", "Coraza", "Randuin", "Armadura"], icon: 'Shield', color: 'text-green-500' },
+            { keywords: ["Espiritual", "Mikael", "Redención", "Sanación"], icon: 'Heart', color: 'text-pink-400' },
+            { keywords: ["Trinidad", "Guantelete", "Fuerza"], icon: 'GanttChart', color: 'text-indigo-400' },
+            { keywords: ["Rompecascos", "Heraldo"], icon: 'Home', color: 'text-yellow-600' },
+            { keywords: ["Solari", "Égida", "Convergencia"], icon: 'Sun', color: 'text-orange-400' },
+            { keywords: ["Doran"], icon: 'CircleDot', color: 'text-blue-300' },
+            { keywords: ["General"], icon: 'Package', color: 'text-white' } // Fallback
+        ];
+        
+        function getItemVisual(itemName) {
+            const normalizedName = itemName.toLowerCase();
+            for (const item of ITEM_ICONS) {
+                if (item.keywords.some(keyword => normalizedName.includes(keyword.toLowerCase()))) {
+                    return item;
+                }
+            }
+            return ITEM_ICONS.find(item => item.keywords[0] === "General");
+        }
+
+        // --- Confetti Logic (Mejorado) ---
+        function launchConfetti() {
+            const container = document.getElementById('confetti-container');
+            const colors = ['#58a6ff', '#ffcc00', '#f44336', '#4caf50', '#9c27b0']; // Colores de LoL/UI
+            container.innerHTML = ''; // Limpiar confeti anterior
+
+            for (let i = 0; i < 70; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.left = `${Math.random() * 100}vw`;
+                confetti.style.animationDelay = `${Math.random() * 0.8}s`;
+                confetti.style.animationDuration = `${2 + Math.random() * 3}s`;
+                container.appendChild(confetti);
+            }
+
+            // Eliminar confetis después de la animación
+            setTimeout(() => {
+                container.innerHTML = '';
+            }, 5000);
+        }
+
+        // --- Funciones de Utilidad y UI ---
+        function showMessage(text, type = 'error') {
+            const container = document.getElementById('message-container');
+            container.textContent = text;
+            container.classList.remove('hidden', 'bg-red-900', 'text-red-300', 'bg-green-900', 'text-green-300', 'bg-yellow-900', 'text-yellow-300');
+            if (type === 'error') {
+                container.classList.add('bg-red-900', 'text-red-300');
+            } else if (type === 'success') {
+                container.classList.add('bg-green-900', 'text-green-300');
+            } else if (type === 'warning') {
+                container.classList.add('bg-yellow-900', 'text-yellow-300');
+            }
+        }
+
+        function toggleLoading(isLoading) {
+            const btn = document.getElementById('recommend-btn');
+            const btnText = document.getElementById('button-text');
+            const loader = document.getElementById('loader');
+            btn.disabled = isLoading;
+            if (isLoading) {
+                btnText.textContent = 'Analizando Composición...';
+                loader.classList.remove('hidden');
+                document.getElementById('results-container').classList.add('hidden');
+                document.getElementById('message-container').classList.add('hidden');
+            } else {
+                btnText.textContent = 'Obtener Recomendación Dinámica';
+                loader.classList.add('hidden');
+            }
+        }
+        
+        function populateDropdowns() {
+            const dropdownIds = [
+                'ally-top', 'ally-jungle', 'ally-mid', 'ally-adc', 'ally-support',
+                'enemy-top', 'enemy-jungle', 'enemy-mid', 'enemy-adc', 'enemy-support'
+            ];
+
+            const initialAllyOption = document.createElement('option');
+            initialAllyOption.value = "N/A";
+            initialAllyOption.textContent = "--- Rol a Recomendar (Dejar aquí) ---";
+            
+            const initialEnemyOption = document.createElement('option');
+            initialEnemyOption.value = "N/A";
+            initialEnemyOption.textContent = "--- Selecciona un Campeón ---";
+            
+            dropdownIds.forEach(id => {
+                const select = document.getElementById(id);
+                select.innerHTML = '';
+                
+                const placeholder = id.startsWith('ally-') ? initialAllyOption.cloneNode(true) : initialEnemyOption.cloneNode(true);
+                select.appendChild(placeholder);
+                
+                // Opciones de campeones
+                ALL_CHAMPIONS.sort().forEach(champion => {
+                    const option = document.createElement('option');
+                    option.value = champion;
+                    option.textContent = champion;
+                    select.appendChild(option);
+                });
+            });
+            
+            lucide.createIcons();
+        }
+        
+        // --- Lógica Determinista de Recomendación (DUMMY LOGIC) ---
+        function getHardcodedRecommendation(allyTeam, enemyTeam, requiredRole) {
+            // Lógica simple basada en contraataque de campeones/tipos
+            const enemyNames = enemyTeam.map(c => c.toLowerCase());
+            
+            // Analizar daño general para balancear la composición
+            let enemyADThreat = enemyNames.filter(c => ["zed", "jhin", "caitlyn", "yasuo", "fiora", "graves"].includes(c)).length;
+            let enemyAPThreat = enemyNames.filter(c => ["ahri", "lux", "veigar", "malphite", "diana"].includes(c)).length;
+            
+            // Valores predeterminados (Fallback)
+            let championName = "Garen";
+            let primaryBuild = ["Botas de Acero", "Capa de Fuego Solar", "Rostro Espiritual", "Coraza del Muerto", "Malla de Espinas", "Sterak"];
+            let secondaryBuildOption = ["Botas de Mercurio", "Presagio de Randuin", "Fuerza de la Trinidad", "Rompecascos", "Coraza de Espinas", "Égida de Fuego Solar"];
+            let reasoning = `El equipo enemigo tiene una amenaza variada. Se recomienda Garen como línea frontal simple, fuerte y capaz de iniciar y sobrevivir al daño AD y AP inicial.`;
+
+
+            // Lógica específica para ROLES y CONTRAATAQUES
+            
+            if (requiredRole === "mid") {
+                championName = "Ahri";
+                primaryBuild = ["Botas de Hechicero", "Luden", "Sombrero de Rabadon", "Velo del Hada de la Muerte", "Reloj de Arena de Zhonya", "Bastón del Vacío"];
+                reasoning = "Ahri es una elección segura en Mid. Proporciona capacidad de 'pick-off' y movilidad. Es ideal si el equipo necesita daño mágico y una forma de flanquear a los enemigos con su R. Usa Zhonyas contra campeones de daño físico.";
+                
+                if (enemyNames.includes("yasuo")) {
+                    championName = "Annie";
+                    primaryBuild = ["Botas de Hechicero", "Luden", "Sombrero de Rabadon", "Reloj de Arena de Zhonya", "Velo del Hada de la Muerte", "Bastón del Vacío"];
+                    reasoning = "El enemigo tiene a Yasuo. Annie lo contrarresta fácilmente con su 'stun' instantáneo y su gran daño de ráfaga. Si hay mucho daño AD, Zhonya es prioritario.";
+                }
+                
+            } else if (requiredRole === "top") {
+                championName = "Sett";
+                primaryBuild = ["Botas Jonias", "Rompecascos", "Puñal de Stattik", "Fuerza de la Trinidad", "Corazón de Hielo", "Lanza de Shojin"];
+                reasoning = "Sett es un Toplaner con buena presencia de línea y capacidad de iniciar peleas. Su 'W' lo hace fuerte contra daño físico. Es una buena elección para re-posicionar amenazas enemigas.";
+                
+                if (enemyNames.includes("vayne")) {
+                    championName = "Malphite";
+                    primaryBuild = ["Botas de Acero", "Coraza del Muerto", "Malla de Espinas", "Corazón de Hielo", "Guantelete del Hijo del Hielo", "Presagio de Randuin"];
+                    reasoning = "¡El enemigo tiene a Vayne! Malphite es el contador clásico. Con esta build 100% de armadura, sufre muy poco. Su R detiene la Vayne y permite al equipo eliminarla.";
+                }
+
+            } else if (requiredRole === "jungle") {
+                championName = "Lee Sin";
+                primaryBuild = ["Botas de Lucidez", "Eclipse", "Filo Nocturno", "Lágrima de la Diosa", "Heraldo de Zeke", "Cimitarra Mercurial"];
+                reasoning = "Lee Sin es un jungla agresivo que aplica mucha presión al principio de la partida. Su R es excelente para sacar amenazas de posición. Esta build le da 'utility' y letalidad.";
+                
+                if (enemyADThreat >= 3) {
+                    championName = "Zac";
+                    primaryBuild = ["Botas de Mercurio", "Capa de Fuego Solar", "Égida de Fuego Solar", "Rostro Espiritual", "Corazón de Hielo", "Malla de Espinas"];
+                    reasoning = "El enemigo tiene mucho daño físico (AD). Zac proporciona un tanque AP con mucha iniciación de larga distancia y gran resistencia. La R permite un gran control de área en peleas.";
+                }
+
+            } else if (requiredRole === "adc") {
+                championName = "Caitlyn";
+                primaryBuild = ["Botas de Velocidad", "Espada de Doran", "Filo Infinito", "Cañón de Fuego Rápido", "Bailarín Espectral", "Velo del Hada de la Muerte"];
+                reasoning = "Caitlyn ofrece un rango de ataque superior, lo que la hace segura en la línea. Es una elección flexible que encaja en casi cualquier composición de equipo. Prioriza el daño a distancia.";
+            } else if (requiredRole === "support") {
+                championName = "Thresh";
+                primaryBuild = ["Botas de Movilidad", "Medallón de Solari", "Corazón de Hielo", "Convergencia de Zeke", "Redención", "Crisol de Mikael"];
+                reasoning = "Thresh es uno de los supports más versátiles. Proporciona iniciación, control de masas (CC) y su Linterna puede salvar a los aliados. Es excelente para composiciones agresivas o defensivas.";
+            }
+
+            return {
+                championName: championName,
+                role: requiredRole.charAt(0).toUpperCase() + requiredRole.slice(1),
+                primaryBuild: primaryBuild,
+                secondaryBuildOption: secondaryBuildOption,
+                reasoning: reasoning,
+            };
+        }
+        
+        // --- Lógica Principal de la Aplicación ---
+        window.getRecommendation = async function() {
+            toggleLoading(true);
+
+            // 1. Recolección y Validación de Datos por Rol
+            let allyComp = [];
+            let enemyComp = [];
+            let emptyAllyRole = null;
+            let occupiedAllyRoles = 0;
+
+            roles.forEach(role => {
+                const allySelect = document.getElementById(`ally-${role}`);
+                const enemySelect = document.getElementById(`enemy-${role}`);
+                
+                const allyChamp = allySelect.value;
+                const enemyChamp = enemySelect.value;
+                
+                if (allyChamp !== 'N/A') {
+                    allyComp.push(allyChamp);
+                    occupiedAllyRoles++;
+                } else if (allyChamp === 'N/A' && !emptyAllyRole) {
+                    emptyAllyRole = role; 
+                }
+
+                if (enemyChamp === 'N/A') {
+                    // Ignoramos N/A del enemigo por ahora, la validación se encarga de que sean 5.
+                } else {
+                    enemyComp.push(enemyChamp);
+                }
+            });
+
+            // Validación
+            if (occupiedAllyRoles !== 4) {
+                showMessage("Debes seleccionar 4 campeones aliados y dejar exactamente UN rol como 'Rol a Recomendar'.", 'warning');
+                toggleLoading(false);
+                return;
+            }
+            if (enemyComp.length !== 5) {
+                showMessage("El equipo enemigo debe tener 5 campeones seleccionados.", 'warning');
+                toggleLoading(false);
+                return;
+            }
+            if (!emptyAllyRole) {
+                 showMessage("Error: No se identificó el rol a recomendar.", 'error');
+                 toggleLoading(false);
+                 return;
+            }
+            
+            // 2. Ejecutar la lógica local con retraso para el efecto
+            setTimeout(() => {
+                try {
+                    const recommendation = getHardcodedRecommendation(allyComp, enemyComp, emptyAllyRole);
+
+                    // 3. Actualización de la UI
+                    updateResults(recommendation, []); 
+                    showMessage("¡Recomendación lista! ¡A ganar la partida!", 'success');
+                    launchConfetti(); // Lanza el confeti
+                    
+                } catch (error) {
+                    console.error("Error al obtener la recomendación local:", error);
+                    showMessage(`Error crítico en la lógica local: ${error.message}`, 'error');
+                } finally {
+                    toggleLoading(false);
+                    lucide.createIcons(); // Recargar iconos de Lucide
+                }
+            }, 1500); // 1.5 segundos de simulación de carga
+        }
+
+        function updateResults(data, sources) {
+            document.getElementById('champion-name').textContent = data.championName || 'N/A';
+            document.getElementById('champion-role').textContent = data.role || 'N/A';
+            document.getElementById('reasoning').textContent = data.reasoning || 'No se proporcionó razonamiento.';
+            
+            // Actualizar imagen del campeón (Placeholder)
+            const championImageDiv = document.getElementById('champion-image');
+            championImageDiv.innerHTML = getChampionImageHtml(data.championName);
+            championImageDiv.title = data.championName;
+
+            // Builds (Ahora con fichas e iconos)
+            const renderBuild = (elementId, buildArray) => {
+                const container = document.getElementById(elementId);
+                container.innerHTML = '';
+                
+                if (Array.isArray(buildArray)) {
+                    buildArray.forEach(item => {
+                        const visual = getItemVisual(item);
+                        const itemDiv = document.createElement('div');
+                        itemDiv.className = `item-chip p-2 rounded-lg text-sm font-medium flex items-center shadow-md whitespace-nowrap subtle-animation`;
+                        itemDiv.title = item;
+                        
+                        // Crear el ícono de Lucide
+                        itemDiv.innerHTML = `<i data-lucide="${visual.icon.toLowerCase()}" class="w-5 h-5 mr-1.5 ${visual.color}"></i>
+                                            <span>${item}</span>`;
+                        container.appendChild(itemDiv);
+                    });
+                } else {
+                    container.innerHTML = '<p class="text-gray-400">No hay objetos listados.</p>';
+                }
+            };
+
+            renderBuild('primary-build', data.primaryBuild);
+            renderBuild('secondary-build', data.secondaryBuildOption);
+
+            document.getElementById('results-container').classList.remove('hidden');
+        }
+
+        // Inicialización al cargar la ventana
+        window.onload = () => {
+            populateDropdowns();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
